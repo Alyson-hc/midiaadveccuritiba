@@ -2377,7 +2377,12 @@ const useData = () => {
 
   // Inserir nova solicitação
   const dbInsertRequest = async (req) => {
-    const { data, error } = await supabase.from('requests').insert(requestJsToDb(req)).select().single();
+    // Login salvo de um banco antigo pode trazer um id de departamento que nao existe mais:
+    // acha pelo nome, ou manda sem id (o nome do departamento continua no pedido).
+    const norm = (x) => slugify(x || '');
+    const known = departments.find(d => d.id === req.departmentId) || departments.find(d => norm(d.name) === norm(req.department));
+    const row = requestJsToDb({ ...req, departmentId: known ? known.id : null });
+    const { data, error } = await supabase.from('requests').insert(row).select().single();
     if (error) throw error;
     return requestDbToJs(data);
   };
@@ -13921,7 +13926,9 @@ const AppContent = () => {
   }
 
   // Usa sempre a versão mais atual do departamento (nome/senha podem mudar em tempo real)
-  const liveDepartment = departments.find(d => d.id === session.department.id) || session.department;
+  const liveDepartment = departments.find(d => d.id === session.department.id)
+    || departments.find(d => slugify(d.name) === slugify(session.department.name))
+    || session.department;
 
   return (
     <div className="mm-app">
