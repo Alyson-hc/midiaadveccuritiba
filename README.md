@@ -29,6 +29,11 @@ compila e commita o `index.html` sozinha quando `src/` muda.
 Testar local sem build: `python3 -m http.server 5173` e abra
 <http://localhost:5173/src/index.html> (compila no navegador, como antes).
 
+## Testes
+
+`npm test` roda os testes das regras de gamificação (node --test, sem dependências).
+Gamificação: ver `HANDOFF.md` e os SQLs `SUPABASE_GAMIF_*.sql`.
+
 ## Como funciona
 
 1. Departamento entra digitando nome no login
