@@ -328,7 +328,7 @@ import {
   BookOpen, GraduationCap, Play, HelpCircle, CornerDownRight,
   Monitor, Scissors, Radio, Type, Move, Copy,
   Sun, Moon, Trophy, Star, Zap, Flame,
-  Shirt, Smile, Glasses, Shuffle, PersonStanding, Undo2
+  Shirt, Smile, Glasses, Shuffle, PersonStanding, Undo2, Crown, Gift
 } from 'lucide-react';
 
 
@@ -2016,6 +2016,19 @@ const ACTIVE_ROLES = MEDIA_ROLES.filter(r => !r.legacy);
 const ROLE_ORDER = Object.fromEntries(MEDIA_ROLES.map((r, i) => [r.value, i]));
 const byRoleOrder = (a, b) => (ROLE_ORDER[a] ?? 99) - (ROLE_ORDER[b] ?? 99);
 const ROLE_META = Object.fromEntries(MEDIA_ROLES.map(r => [r.value, r]));
+// Cargos de liderança: ficam junto das funções habilitadas (qualified_roles) com prefixo "lead:",
+// assim não precisa de coluna nova no banco. O admin marca no cadastro do voluntário.
+const LEADER_TAGS = [
+  { value: 'lead:lider',             label: 'Líder',                  color: '#fbbf24' },
+  { value: 'lead:vice',              label: 'Vice-líder',             color: '#fcd34d' },
+  { value: 'lead:coord_video',       label: 'Coord. de Vídeo',        color: '#c4b5fd' },
+  { value: 'lead:coord_transmissao', label: 'Coord. de Transmissão',  color: '#c4b5fd' },
+  { value: 'lead:coord_criacao',     label: 'Coord. de Criação',      color: '#c4b5fd' },
+  { value: 'lead:coord_fotografia',  label: 'Coord. de Fotografia',   color: '#c4b5fd' },
+  { value: 'lead:coord_edicao',      label: 'Coord. de Edição',       color: '#c4b5fd' },
+];
+const LEADER_META = Object.fromEntries(LEADER_TAGS.map((t, i) => [t.value, { ...t, order: i }]));
+const leaderTagsOf = (p) => (p?.qualifiedRoles || []).filter(r => LEADER_META[r]).sort((a, b) => LEADER_META[a].order - LEADER_META[b].order).map(r => LEADER_META[r]);
 // Pedido de liberacao de POSTO usa o mesmo pedido de area, com area = 'role:telao'
 const reqRole = (area) => (String(area || '').startsWith('role:') ? String(area).slice(5) : null);
 const reqMeta = (area) => (reqRole(area) ? ROLE_META[reqRole(area)] : AREA_META[area]);
@@ -3051,6 +3064,8 @@ const useData = () => {
     if (v.notify !== undefined)      patch.notify       = v.notify !== false;
     if (v.trainingStage !== undefined) patch.training_stage = Math.max(0, Math.min(4, Number(v.trainingStage || 0)));
     if (v.qualifiedRoles !== undefined) patch.qualified_roles = v.qualifiedRoles || [];
+    if (v.avatarPreset !== undefined) patch.avatar_preset = v.avatarPreset || null;
+    if (v.avatarUrl !== undefined) patch.avatar_url = v.avatarUrl || null;
     let { error } = await supabase.from('volunteers').update(patch).eq('id', v.id);
     if (error && isMissingSchema(error, 'qualified_roles')) {
       const { qualified_roles, ...fallback } = patch; // coluna ainda não migrada
@@ -10336,8 +10351,9 @@ function heroSvg(c, prop = null, view = 'full') {
   const P = '#' + pantsH, PD = hShade(pantsH, -0.28), PL = hShade(pantsH, 0.16);
   const LINE = '#1a2030', lw = 'stroke="' + LINE + '" stroke-opacity=".5" stroke-width="1.4" stroke-linejoin="round"';
   const holding = prop && prop !== 'fone';
-  const bw = build === 'magro' ? -5 : build === 'forte' ? 7 : 0;          // largura extra de ombro
-  const lt = build === 'magro' ? -3 : build === 'forte' ? 4 : 0;          // espessura extra de braço/perna
+  const bw = build === 'magro' ? -8 : build === 'forte' ? 7 : build === 'gordo' ? 5 : build === 'gordao' ? 7 : 0;          // largura extra de ombro
+  const lt = build === 'magro' ? -4 : build === 'forte' ? 4 : build === 'gordo' ? 4 : build === 'gordao' ? 6 : 0;
+  const belly = build === 'gordo' ? 8 : build === 'gordao' ? 14 : 0;                                // barriguinha          // espessura extra de braço/perna
   const facePath = HERO_FACES[faceK];
   const chinY = { oval: 157, redondo: 156, quadrado: 157, fino: 161 }[faceK];
   const defs = `<defs>
@@ -10389,8 +10405,8 @@ function heroSvg(c, prop = null, view = 'full') {
   };
 
   // ---------- tronco / roupa ----------
-  const shL = (fem ? 70 : 62) - bw, shR = (fem ? 170 : 178) + bw, waL = (fem ? 82 : 76) - Math.round(bw / 2), waR = (fem ? 158 : 164) + Math.round(bw / 2);
-  const torsoPath = `M${shL} 186 C${shL + 10} 174 100 168 120 168 C140 168 ${shR - 10} 174 ${shR} 186 L${waR + 2} 260 L${waR} 330 L${waL} 330 L${waL - 2} 260 Z`;
+  const shL = (fem ? 70 : 62) - bw, shR = (fem ? 170 : 178) + bw, waL = (fem ? 82 : 76) - Math.round(bw / 2) - belly, waR = (fem ? 158 : 164) + Math.round(bw / 2) + belly;
+  const torsoPath = `M${shL} 186 C${shL + 10} 174 100 168 120 168 C140 168 ${shR - 10} 174 ${shR} 186 ${belly ? `Q${waR + Math.round(belly * .7)} 250 ${waR + 4} 290 Q${waR} 322 ${waR - 6} 330 L${waL + 6} 330 Q${waL} 322 ${waL - 4} 290 Q${waL - Math.round(belly * .7)} 250 ${shL} 186 Z` : `L${waR + 2} 260 L${waR} 330 L${waL} 330 L${waL - 2} 260 Z`}`;
   const folds = (col) => `<g filter="url(#bl)" opacity=".55"><path d="M${shL + 12} 200 Q${shL + 16} 250 ${waL + 6} 300" stroke="${col}" stroke-width="7" fill="none"/>
     <path d="M${shR - 10} 196 Q${shR - 8} 250 ${waR - 4} 320" stroke="${col}" stroke-width="11" fill="none"/><path d="M96 300 Q120 310 146 298" stroke="${col}" stroke-width="5" fill="none"/></g>
     <g filter="url(#bl2)" opacity=".45"><path d="M${shL + 8} 190 Q${shL + 24} 182 100 182" stroke="#fff" stroke-width="4" fill="none"/></g>`;
@@ -10629,9 +10645,13 @@ function heroSvg(c, prop = null, view = 'full') {
 
   const shadow = `<ellipse cx="120" cy="577" rx="70" ry="11" fill="url(#gSh)"/>`;
   const head = `${neck}${ears}${face}${faceShade}${cheeks}${detailS}${eyesS}${brows}${nose}${beardS}${mouthS}${glassesS}${hairFront}${extraHead}${headset}`;
+  // biotipo: estica o corpo na horizontal a partir do centro (cabeça fica, só bochecha um pouco no bem gordinho)
+  const bx = { magro: 0.88, gordo: 1.2, gordao: 1.36 }[build] || 1;
+  const W = (svg, k = bx) => k === 1 ? svg : `<g transform="translate(120 0) scale(${k} 1) translate(-120 0)">${svg}</g>`;
+  const headW = W(head, build === 'gordao' ? 1.08 : build === 'gordo' ? 1.04 : 1);
   const body = holding
-    ? `${shadow}${extraBack}${legs}${shoe(1)}${shoe(-1)}${hairBack}${torso}${extraFront}${head}${propS}${arms}`
-    : `${shadow}${extraBack}${legs}${shoe(1)}${shoe(-1)}${hairBack}${arms}${torso}${extraFront}${head}`;
+    ? `${shadow}${W(extraBack + legs)}${shoe(1)}${shoe(-1)}${hairBack}${W(torso + extraFront)}${headW}${W(propS + arms)}`
+    : `${shadow}${W(extraBack + legs)}${shoe(1)}${shoe(-1)}${hairBack}${W(arms + torso + extraFront)}${headW}`;
   const VB = { full: '0 30 240 560', head: '58 42 124 124', bust: '20 40 200 260', torso: '30 150 180 200', legs: '30 300 180 200', feet: '40 490 160 100' }[view] || '0 30 240 560';
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${VB}">${defs}${body}</svg>`;
 }
@@ -10657,7 +10677,20 @@ const ToonBody = ({ cfg, prop = null, height = 260, className = '', alt = '' }) 
 );
 const ROLE_PROP = { telao: 'fone', transmissao: 'fone', letra: 'fone', corte: 'fone', auxiliar: 'claquete', camera1: 'camera', camera2: 'camera', camera3: 'camera', grua: 'camera',
   apres_live: 'mic', fotografo1: 'camera', fotografo2: 'camera', editor_foto: 'notebook', editor_video: 'notebook', videomaker: 'camera', socialmidia: 'celular', apresentador: 'mic' };
-const propFor = (v, role) => ROLE_PROP[role] || ROLE_PROP[(v?.qualifiedRoles || []).find(r => ROLE_PROP[r])] || null;
+const AREA_PROP = { fotografia: 'camera', video: 'camera', edicao: 'notebook', storys: 'celular', criacao: 'notebook' };
+const propFor = (v, role) => ROLE_PROP[role] || ROLE_PROP[(v?.qualifiedRoles || []).find(r => ROLE_PROP[r])] || AREA_PROP[(v?.areas || []).find(a => AREA_PROP[a])] || null;
+// Onde a pessoa MAIS serviu (escalas confirmadas por função). Define o objeto na mão e o rótulo no palco.
+const servedRoleOf = (person, signups = []) => {
+  const cnt = {};
+  signups.forEach(s => { if (s.volunteerId === person.id && s.status === 'confirmado' && s.role && ROLE_META[s.role]) cnt[s.role] = (cnt[s.role] || 0) + 1; });
+  const top = Object.entries(cnt).sort((a, b) => b[1] - a[1] || byRoleOrder(a[0], b[0]))[0];
+  return top ? { role: top[0], count: top[1] } : null;
+};
+const teamEntry = (v, signups) => {
+  const sv = servedRoleOf(v, signups);
+  const role = sv?.role || mainRoleOf(v);
+  return { person: v, role, served: sv?.count || 0, label: ROLE_META[role]?.label || teamLabelOf(v) || 'Voluntário' };
+};
 // Figura de corpo inteiro de qualquer pessoa: boneco da IA, personagem montado ou automático
 const PersonFigure = ({ person, role, height = 240, className = '' }) => {
   const bon = bonecoOf(person);
@@ -10781,6 +10814,14 @@ const CrewParade = ({ crew, me, onOpen }) => {
   );
 };
 
+// Selo de liderança (coroa + cargo)
+const LeaderBadge = ({ tag, size = 'md' }) => (
+  <span className={`inline-flex items-center gap-1 font-extrabold uppercase tracking-wide rounded-full ${size === 'sm' ? 'text-[9.5px] px-1.5 py-0.5' : 'text-[11px] px-2.5 py-1'}`}
+    style={{ background: tag.color, color: '#1c1300', boxShadow: `0 0 14px ${tag.color}66` }}>
+    <Crown className={size === 'sm' ? 'w-2.5 h-2.5' : 'w-3.5 h-3.5'} strokeWidth={2.6} />{tag.label}
+  </span>
+);
+
 // Palco estilo seleção de time de jogo: o escolhido fica no MEIO, grande, quase ocupando o palco;
 // os vizinhos aparecem menores dos lados. Arrasta/setas pra trocar, toque no do meio abre o perfil.
 const TeamLineup = ({ title = 'Time de mídia', subtitle, people, me, cfg, onOpen }) => {
@@ -10838,6 +10879,7 @@ const TeamLineup = ({ title = 'Time de mídia', subtitle, people, me, cfg, onOpe
               style={{ left: left + '%', width: FIG * 0.5, marginLeft: -FIG * 0.25, transform: `scale(${p.sc})`, transformOrigin: '50% 100%', opacity: p.op, zIndex: 10 - Math.abs(off) * 3,
                 filter: off === 0 ? 'drop-shadow(0 18px 18px rgba(0,0,0,.35))' : 'brightness(.8) saturate(.85)', transition: 'left .45s cubic-bezier(.22,1,.36,1), transform .45s cubic-bezier(.22,1,.36,1), opacity .45s, filter .45s' }}>
               <div className={off === 0 ? 'mm-breathe' : ''}><PersonFigure person={x.person} role={x.role} height={FIG} /></div>
+              {off !== 0 && leaderTagsOf(x.person).length > 0 && <span className="absolute -top-6 left-1/2 -translate-x-1/2 w-12 h-12 rounded-full flex items-center justify-center" style={{ background: leaderTagsOf(x.person)[0].color }}><Crown className="w-7 h-7 text-slate-900" /></span>}
             </button>
           );
         })}
@@ -10851,6 +10893,12 @@ const TeamLineup = ({ title = 'Time de mídia', subtitle, people, me, cfg, onOpe
       <div key={cur.person.id} className="relative z-20 -mt-3 text-center px-4 mm-fade-in">
         <span className="inline-block px-3 py-1 rounded-lg text-[12px] font-extrabold uppercase tracking-wide border" style={{ background: 'rgba(15,23,42,.8)', color: isMe ? '#fde68a' : th.accent, borderColor: isMe ? '#fcd34d' : th.accent + '99' }}>{cur.label}</span>
         <div className="text-white font-serif text-[26px] leading-tight mt-1.5 truncate">{cur.person.name}{isMe ? ' (você)' : ''}</div>
+        {leaderTagsOf(cur.person).length > 0 && (
+          <div className="mt-1.5 flex flex-wrap justify-center gap-1.5">
+            {leaderTagsOf(cur.person).map(t => <LeaderBadge key={t.value} tag={t} />)}
+          </div>
+        )}
+        <div className="text-[12px] text-white/80 mt-1.5">{cur.served > 0 ? `Mais serve em ${cur.label} · ${cur.served} ${cur.served === 1 ? 'escala' : 'escalas'}` : 'Ainda sem escalas registradas'}</div>
       </div>
       {n > 1 && (
         <div className="relative z-20 flex justify-center gap-1.5 mt-2" aria-hidden="true">
@@ -10871,7 +10919,7 @@ const TeamLineup = ({ title = 'Time de mídia', subtitle, people, me, cfg, onOpe
 
 const TOON_PARTS = [
   { key: 'body', label: 'Corpo', view: 'full', options: ['m', 'f'], names: { m: 'Masculino', f: 'Feminino' } },
-  { key: 'build', label: 'Biotipo', view: 'full', options: ['magro', 'medio', 'forte'], names: { magro: 'Magro', medio: 'Médio', forte: 'Forte' } },
+  { key: 'build', label: 'Biotipo', view: 'full', options: ['magro', 'medio', 'forte', 'gordo', 'gordao'], names: { magro: 'Magrinho', medio: 'Médio', forte: 'Forte', gordo: 'Gordinho', gordao: 'Bem gordinho' } },
   { key: 'skin', label: 'Pele', color: true, options: ['ffdbb4', 'f1c9a0', 'edb98a', 'd9a066', 'd08b5b', 'ae5d29', '8d5524', '614335', '3f2a1e'] },
   { key: 'face', label: 'Rosto', view: 'head', options: ['oval', 'redondo', 'quadrado', 'fino'], names: { oval: 'Oval', redondo: 'Redondo', quadrado: 'Quadrado', fino: 'Fino' } },
   { key: 'top', label: 'Cabelo', view: 'head', options: ['curto', 'topete', 'degrade', 'franja', 'raspado', 'cacheado', 'crespo', 'trancas', 'longo', 'ondulado', 'cacheadoLongo', 'chanel', 'rabo', 'coque', 'gorro', 'bone', 'careca'] },
@@ -11560,11 +11608,11 @@ const StageFigure = ({ person, height = 220, active = false }) => {
 };
 
 // Aba "Equipe": cenário azul com todo mundo em pé; toque abre o perfil. Alterna Palco/Grade.
-const TeamGrid = ({ volunteers, me, cfg, achievements, onOpen }) => {
+const TeamGrid = ({ volunteers, signups = [], me, cfg, achievements, onOpen }) => {
   const [group, setGroup] = useState('all');
   const [q, setQ] = useState('');
   const [view, setView] = useState('palco');
-  const matchGroup = (v) => group === 'all' || (v.qualifiedRoles || []).some(r => ROLE_META[r]?.group === group) || (group === 'criativo' && (v.areas || []).some(a => ['storys', 'criacao', 'edicao'].includes(a))) || (group === 'transmissao' && (v.areas || []).includes('video') && !(v.qualifiedRoles || []).length);
+  const matchGroup = (v) => group === 'all' || (v.qualifiedRoles || []).some(r => ROLE_META[r]?.group === group) || (group === 'criativo' && (v.areas || []).some(a => ['storys', 'criacao', 'edicao'].includes(a))) || (group === 'transmissao' && (v.areas || []).includes('video') && !(v.qualifiedRoles || []).some(r => ROLE_META[r]));
   const list = volunteers
     .filter(v => v.status === 'ativo' && matchGroup(v) && (!q.trim() || v.name.toLowerCase().includes(q.trim().toLowerCase())))
     .sort((a, b) => (b.xp || 0) - (a.xp || 0) || a.name.localeCompare(b.name));
@@ -11607,7 +11655,7 @@ const TeamGrid = ({ volunteers, me, cfg, achievements, onOpen }) => {
         ) : view === 'palco' ? (
           <div className="px-2 pt-3 pb-3">
             <TeamLineup title={group === 'all' ? 'Time de mídia' : ROLE_GROUPS.find(g => g.value === group)?.label} me={me} cfg={cfg} onOpen={onOpen}
-              people={list.map(v => ({ person: v, role: mainRoleOf(v), label: ROLE_META[mainRoleOf(v)]?.label || teamLabelOf(v) || 'Voluntário' }))} />
+              people={list.map(v => teamEntry(v, signups))} />
           </div>
         ) : (
           <div className="px-3 pt-3 pb-4 grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2.5">
@@ -11650,6 +11698,7 @@ const ProfileHero = ({ person, cfg, isSelf, onCustomize }) => {
       </div>
       <div className="relative text-center px-4 pt-2 pb-4">
         <div className="text-white font-serif text-[28px] leading-tight break-words">{person.name}</div>
+        {leaderTagsOf(person).length > 0 && <div className="mt-1.5 flex flex-wrap justify-center gap-1.5">{leaderTagsOf(person).map(t => <LeaderBadge key={t.value} tag={t} />)}</div>}
         {roles.length > 0 && (
           <div className="mt-2 flex flex-wrap justify-center gap-1.5">
             {roles.slice(0, 6).map(r => { const t = themeOfRole(r); const Ic = ROLE_META[r].icon; return (
@@ -12245,7 +12294,7 @@ const RecognitionFeed = ({ volunteers, recognitions, rewards }) => {
 };
 
 // Aba "Time" com três visões: Time (grade) · Ranking · Mural
-const TimeHub = ({ volunteers, me, cfg, achievements, ledger, recognitions, rewards, onOpen }) => {
+const TimeHub = ({ volunteers, signups = [], me, cfg, achievements, ledger, recognitions, rewards, onOpen }) => {
   const [seg, setSeg] = useState('time');
   return (
     <div className="space-y-4">
@@ -12255,7 +12304,7 @@ const TimeHub = ({ volunteers, me, cfg, achievements, ledger, recognitions, rewa
             className={`mm-tap py-2.5 rounded-xl text-sm inline-flex items-center justify-center gap-1.5 ${seg === k ? 'bg-brand-400/20 text-brand-100 font-medium' : 'text-zinc-400'}`}><Ic className="w-4 h-4" />{l}</button>
         ))}
       </div>
-      {seg === 'time' && <TeamGrid volunteers={volunteers} me={me} cfg={cfg} achievements={achievements} onOpen={onOpen} />}
+      {seg === 'time' && <TeamGrid volunteers={volunteers} signups={signups} me={me} cfg={cfg} achievements={achievements} onOpen={onOpen} />}
       {seg === 'ranking' && <RankingBoard volunteers={volunteers} ledger={ledger} me={me} />}
       {seg === 'mural' && <RecognitionFeed volunteers={volunteers} recognitions={recognitions} rewards={rewards} />}
     </div>
@@ -12280,47 +12329,145 @@ const SignupFlags = ({ signup, gamif, adminName }) => {
   );
 };
 
+// Escolher pessoa por avatar (sem select nativo): busca + carrossel de rostos
+const PersonPicker = ({ people, value, onChange, accent = '#C1ED28' }) => {
+  const [q, setQ] = useState('');
+  const list = people.filter(v => !q.trim() || v.name.toLowerCase().includes(q.trim().toLowerCase()));
+  return (
+    <div>
+      <div className="relative mb-2">
+        <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
+        <input value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar voluntário…" aria-label="Buscar voluntário"
+          className="w-full rounded-xl bg-white/[0.05] border border-white/10 pl-9 pr-3 py-2.5 text-sm text-zinc-50 placeholder:text-zinc-500 focus:outline-none focus:border-white/30" />
+      </div>
+      <div className="flex gap-2 overflow-x-auto mm-noscroll pb-1">
+        {list.length === 0 && <div className="text-sm text-zinc-500 py-4 px-1">Ninguém encontrado.</div>}
+        {list.map(v => { const on = v.id === value; return (
+          <button key={v.id} type="button" onClick={() => onChange(on ? '' : v.id)} aria-pressed={on}
+            className={`mm-tap flex-shrink-0 w-[84px] rounded-2xl p-2 flex flex-col items-center gap-1.5 border transition-all ${on ? 'scale-[1.03]' : 'border-white/10 bg-white/[0.03]'}`}
+            style={on ? { borderColor: accent, background: accent + '1f', boxShadow: `0 6px 20px -8px ${accent}` } : undefined}>
+            <div className="relative">
+              <Avatar person={v} size={56} rounded="rounded-full" />
+              {on && <span className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full flex items-center justify-center ring-2 ring-zinc-950" style={{ background: accent }}><Check className="w-3 h-3 text-slate-900" strokeWidth={3.5} /></span>}
+            </div>
+            <span className={`text-[12px] font-semibold truncate w-full text-center ${on ? 'text-white' : 'text-zinc-300'}`}>{v.name.split(' ')[0]}</span>
+          </button>
+        ); })}
+      </div>
+    </div>
+  );
+};
+
+const KUDOS_IDEAS = ['Segurou a transmissão com calma 🙌', 'Chegou cedo e ajudou a montar tudo', 'Fotos incríveis no culto 📸', 'Ensinou um novato com paciência', 'Salvou o culto no telão 💪'];
+const GIFT_IDEAS = ['Camiseta do ministério', 'Caneca', 'Boné', 'Livro', 'Lanche'];
+
 const AdminRecognize = ({ volunteers, gamif, adminName }) => {
   const toast = useToast();
   const active = volunteers.filter(v => v.status === 'ativo').sort((a, b) => a.name.localeCompare(b.name));
+  const [mode, setMode] = useState('kudos');
   const [vid, setVid] = useState('');
   const [msg, setMsg] = useState('');
   const [bonus, setBonus] = useState(0);
-  const [rvid, setRvid] = useState('');
   const [item, setItem] = useState('');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
-  const nameOf = (id) => volunteers.find(v => v.id === id)?.name || '—';
+  const person = volunteers.find(v => v.id === vid);
+  const byId = (id) => volunteers.find(v => v.id === id);
   const go = async (fn, ok, reset) => { setBusy(true); try { await fn(); toast.success(ok); reset(); } catch (e) { toast.error(e?.message || 'Erro'); } finally { setBusy(false); } };
-  const sel = "w-full rounded-xl bg-white/6 border border-white/15 px-3 py-2.5 text-sm text-zinc-50";
+  const field = 'w-full rounded-xl bg-white/[0.05] border border-white/10 px-3.5 py-3 text-sm text-zinc-50 placeholder:text-zinc-500 focus:outline-none focus:border-white/30';
+  const isK = mode === 'kudos';
+  const accent = isK ? '#fbbf24' : '#f472b6';
+  const feed = [...gamif.recognitions.map(r => ({ id: r.id, k: 'kudos', at: r.createdAt, v: byId(r.volunteerId), text: r.message, xp: r.bonusXp, by: r.createdBy })),
+    ...gamif.rewards.map(r => ({ id: r.id, k: 'gift', at: r.deliveredAt, v: byId(r.volunteerId), text: r.item, sub: r.note, by: r.deliveredBy }))]
+    .sort((a, b) => new Date(b.at) - new Date(a.at)).slice(0, 15);
   return (
-    <div className="space-y-5">
-      <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 space-y-3">
-        <h3 className="font-serif text-lg text-zinc-50">Reconhecer alguém</h3>
-        <select value={vid} onChange={e => setVid(e.target.value)} className={sel}><option value="">Escolha o voluntário…</option>{active.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}</select>
-        <textarea value={msg} onChange={e => setMsg(e.target.value)} rows={2} maxLength={240} placeholder="Mensagem curta. Ex.: Segurou a transmissão com calma quando a internet caiu!" className={sel} />
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-xs text-zinc-400">XP bônus:</span>
-          {[0, 10, 25, 50].map(n => <button key={n} onClick={() => setBonus(n)} aria-pressed={bonus === n} className={`px-3 py-1.5 rounded-lg text-xs border ${bonus === n ? 'border-amber-300 bg-amber-400/15 text-amber-100' : 'border-white/15 text-zinc-300'}`}>{n === 0 ? 'nenhum' : '+' + n}</button>)}
+    <div className="space-y-5 max-w-3xl">
+      <div className="rounded-3xl overflow-hidden border border-white/10 bg-zinc-950/60">
+        <div className="grid grid-cols-2 gap-1 p-1.5 m-3 rounded-2xl bg-white/[0.04] border border-white/10">
+          {[['kudos', 'Reconhecer', Trophy, '#fbbf24'], ['gift', 'Dar brinde', Gift, '#f472b6']].map(([k, l, Ic, c]) => (
+            <button key={k} onClick={() => setMode(k)} aria-pressed={mode === k}
+              className={`mm-tap py-2.5 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors ${mode === k ? 'text-slate-900' : 'text-zinc-400'}`}
+              style={mode === k ? { background: c } : undefined}><Ic className="w-4 h-4" />{l}</button>
+          ))}
         </div>
-        <Button disabled={busy || !vid || !msg.trim()} onClick={() => go(() => gamif.sendRecognition({ volunteerId: vid, message: msg, bonusXp: bonus, createdBy: adminName }), 'Reconhecimento enviado!', () => { setMsg(''); setBonus(0); })}>Enviar reconhecimento</Button>
+        <div className="px-4 pb-4 space-y-4">
+          <div>
+            <div className="text-[11px] uppercase tracking-wider text-zinc-400 mb-2">1 · {isK ? 'Quem você quer reconhecer?' : 'Quem recebeu?'}</div>
+            <PersonPicker people={active} value={vid} onChange={setVid} accent={accent} />
+          </div>
+          {isK ? (
+            <>
+              <div>
+                <div className="text-[11px] uppercase tracking-wider text-zinc-400 mb-2">2 · O que ele(a) fez?</div>
+                <div className="flex flex-wrap gap-1.5 mb-2">
+                  {KUDOS_IDEAS.map(t => <button key={t} type="button" onClick={() => setMsg(t)} className="mm-tap text-[12px] px-3 py-1.5 rounded-full border border-white/10 bg-white/[0.03] text-zinc-300 hover:bg-white/[0.07]">{t}</button>)}
+                </div>
+                <textarea value={msg} onChange={e => setMsg(e.target.value)} rows={2} maxLength={240} placeholder="Ou escreva com suas palavras…" className={field} />
+              </div>
+              <div>
+                <div className="text-[11px] uppercase tracking-wider text-zinc-400 mb-2">3 · XP bônus</div>
+                <div className="grid grid-cols-4 gap-2">
+                  {[0, 10, 25, 50].map(n => <button key={n} type="button" onClick={() => setBonus(n)} aria-pressed={bonus === n}
+                    className={`mm-tap py-2.5 rounded-xl text-sm font-bold border transition-all ${bonus === n ? 'text-slate-900 border-amber-300' : 'border-white/10 text-zinc-300 bg-white/[0.03]'}`}
+                    style={bonus === n ? { background: '#fbbf24' } : undefined}>{n === 0 ? 'Sem XP' : '+' + n}</button>)}
+                </div>
+              </div>
+            </>
+          ) : (
+            <>
+              <div>
+                <div className="text-[11px] uppercase tracking-wider text-zinc-400 mb-2">2 · Qual brinde?</div>
+                <div className="flex flex-wrap gap-1.5 mb-2">
+                  {GIFT_IDEAS.map(t => <button key={t} type="button" onClick={() => setItem(t)} aria-pressed={item === t} className={`mm-tap text-[12px] px-3 py-1.5 rounded-full border ${item === t ? 'border-pink-400 bg-pink-400/15 text-pink-100' : 'border-white/10 bg-white/[0.03] text-zinc-300'}`}>🎁 {t}</button>)}
+                </div>
+                <input value={item} onChange={e => setItem(e.target.value)} maxLength={120} placeholder="Ou digite o brinde" className={field} />
+              </div>
+              <input value={note} onChange={e => setNote(e.target.value)} maxLength={200} placeholder="Observação (opcional). Ex.: pelos 20 cultos" className={field} />
+            </>
+          )}
+          {person && (isK ? msg.trim() : item.trim()) && (
+            <div className="mm-pop rounded-2xl p-3.5 flex items-center gap-3 border" style={{ borderColor: accent + '66', background: accent + '14' }}>
+              <Avatar person={person} size={48} rounded="rounded-full" />
+              <div className="min-w-0 flex-1">
+                <div className="text-sm font-semibold text-zinc-50">{person.name}</div>
+                <div className="text-[13px] text-zinc-300 truncate">{isK ? `“${msg}”` : `🎁 ${item}${note ? ' · ' + note : ''}`}</div>
+              </div>
+              {isK && bonus > 0 && <span className="text-xs font-bold px-2 py-1 rounded-full bg-amber-300 text-amber-950">+{bonus} XP</span>}
+            </div>
+          )}
+          <button disabled={busy || !vid || !(isK ? msg.trim() : item.trim())}
+            onClick={() => isK
+              ? go(() => gamif.sendRecognition({ volunteerId: vid, message: msg, bonusXp: bonus, createdBy: adminName }), 'Reconhecimento enviado! 🙌', () => { setMsg(''); setBonus(0); setVid(''); })
+              : go(() => gamif.giveReward({ volunteerId: vid, item, note, deliveredBy: adminName }), 'Brinde registrado! 🎁', () => { setItem(''); setNote(''); setVid(''); })}
+            className="mm-tap w-full rounded-2xl py-3.5 font-bold text-[15px] text-slate-900 inline-flex items-center justify-center gap-2 disabled:opacity-35 disabled:cursor-not-allowed shadow-lg"
+            style={{ background: accent }}>
+            {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : isK ? <Trophy className="w-4 h-4" /> : <Gift className="w-4 h-4" />}
+            {isK ? 'Enviar reconhecimento' : 'Registrar brinde'}
+          </button>
+        </div>
       </div>
-      <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 space-y-3">
-        <h3 className="font-serif text-lg text-zinc-50">Registrar brinde entregue</h3>
-        <select value={rvid} onChange={e => setRvid(e.target.value)} className={sel}><option value="">Quem recebeu?</option>{active.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}</select>
-        <input value={item} onChange={e => setItem(e.target.value)} maxLength={120} placeholder="O quê? Ex.: Camiseta do ministério" className={sel} />
-        <input value={note} onChange={e => setNote(e.target.value)} maxLength={200} placeholder="Observação (opcional)" className={sel} />
-        <Button variant="secondary" disabled={busy || !rvid || !item.trim()} onClick={() => go(() => gamif.giveReward({ volunteerId: rvid, item, note, deliveredBy: adminName }), 'Brinde registrado!', () => { setItem(''); setNote(''); })}>Registrar entrega</Button>
-      </div>
-      <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-        <h3 className="font-serif text-lg text-zinc-50 mb-2">Últimos registros</h3>
-        <ul className="divide-y divide-white/8 text-sm">
-          {[...gamif.recognitions.map(r => ({ id: r.id, at: r.createdAt, t: `${nameOf(r.volunteerId)} · “${r.message}”${r.bonusXp ? ' (+' + r.bonusXp + ' XP)' : ''}` })),
-            ...gamif.rewards.map(r => ({ id: r.id, at: r.deliveredAt, t: `🎁 ${nameOf(r.volunteerId)} · ${r.item}` }))]
-            .sort((a, b) => new Date(b.at) - new Date(a.at)).slice(0, 15).map(x => (
-              <li key={x.id} className="py-2 flex justify-between gap-3"><span className="text-zinc-200">{x.t}</span><span className="text-[11px] text-zinc-500 flex-shrink-0">{new Date(x.at).toLocaleDateString('pt-BR')}</span></li>
+
+      <div className="rounded-3xl border border-white/10 bg-zinc-950/60 p-4">
+        <h3 className="font-serif text-lg text-zinc-50 mb-3">Últimos registros</h3>
+        {feed.length === 0 ? <p className="text-sm text-zinc-500">Nada por aqui ainda. Que tal reconhecer alguém hoje?</p> : (
+          <ul className="space-y-2">
+            {feed.map(x => (
+              <li key={x.id} className="flex items-start gap-3 rounded-2xl border border-white/8 bg-white/[0.03] px-3 py-2.5">
+                <div className="relative flex-shrink-0">
+                  {x.v ? <Avatar person={x.v} size={40} rounded="rounded-full" /> : <div className="w-10 h-10 rounded-full bg-white/10" />}
+                  <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full flex items-center justify-center ring-2 ring-zinc-950" style={{ background: x.k === 'kudos' ? '#fbbf24' : '#f472b6' }}>
+                    {x.k === 'kudos' ? <Trophy className="w-2.5 h-2.5 text-slate-900" /> : <Gift className="w-2.5 h-2.5 text-slate-900" />}
+                  </span>
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-baseline justify-between gap-2"><span className="text-sm font-semibold text-zinc-100 truncate">{x.v?.name || '—'}</span><span className="text-[11px] text-zinc-500 flex-shrink-0">{new Date(x.at).toLocaleDateString('pt-BR')}</span></div>
+                  <div className="text-[13px] text-zinc-300">{x.k === 'kudos' ? `“${x.text}”` : `🎁 ${x.text}${x.sub ? ' · ' + x.sub : ''}`}</div>
+                  <div className="text-[11px] text-zinc-500 mt-0.5">{x.by ? 'por ' + x.by : ''}{x.xp ? ` · +${x.xp} XP` : ''}</div>
+                </div>
+              </li>
             ))}
-        </ul>
+          </ul>
+        )}
       </div>
     </div>
   );
@@ -13559,7 +13706,7 @@ const VolunteerDashboard = ({ volunteer, volunteers = [], events = [], signups =
         )}
 
         {tab === 'time' && (
-          <TimeHub volunteers={volunteers} me={volunteer} cfg={gcfg} achievements={gAch} ledger={gLedger} recognitions={gamif?.recognitions || []} rewards={gamif?.rewards || []} onOpen={setPeer} />
+          <TimeHub volunteers={volunteers} signups={signups} me={volunteer} cfg={gcfg} achievements={gAch} ledger={gLedger} recognitions={gamif?.recognitions || []} rewards={gamif?.rewards || []} onOpen={setPeer} />
         )}
 
         {tab === 'perfil' && (
@@ -15882,9 +16029,9 @@ const VolunteersManager = ({ forcedTab = null, gamif, availability = [], volunte
             ) : (
               <TeamLineup title="Time de mídia" subtitle={`${ppl.length} voluntários · toque pra ver, toque de novo pra editar`}
                 cfg={gamif?.config || DEFAULT_GAMIF_CONFIG} onOpen={(v) => setEditing(v)}
-                people={ppl.map(v => ({ person: v, role: mainRoleOf(v), label: ROLE_META[mainRoleOf(v)]?.label || teamLabelOf(v) || 'Voluntário' }))} />
+                people={ppl.map(v => teamEntry(v, signups))} />
             )}
-            <p className="text-xs text-zinc-400 mt-3 text-center">Cada voluntário monta o próprio personagem em Perfil → Montar personagem. Quem não montou aparece com um personagem automático.</p>
+            <p className="text-xs text-zinc-400 mt-3 text-center">Toque no voluntário do meio pra editar: cargo de liderança, funções e <b className="text-zinc-200">Personalizar boneco</b>. O objeto na mão muda conforme a função em que ele mais serve. Cada voluntário também pode montar o seu em Perfil → Personalizar meu boneco.</p>
           </div>
         );
       })()}
@@ -16273,6 +16420,8 @@ const VolunteerEditModal = ({ volunteer, onClose, onSave }) => {
   const [qualifiedRoles, setQualifiedRoles] = useState(volunteer.qualifiedRoles || []);
   const [notes, setNotes] = useState(volunteer.notes || '');
   const [xp, setXp] = useState(volunteer.xp || 0);
+  const [preset, setPreset] = useState(volunteer.avatarPreset || '');
+  const [makingToon, setMakingToon] = useState(false);
   const toggle = (a) => setAreas(prev => prev.includes(a) ? prev.filter(x => x !== a) : [...prev, a]);
   const toggleRole = (r) => setQualifiedRoles(prev => prev.includes(r) ? prev.filter(x => x !== r) : [...prev, r]);
   return (
@@ -16282,6 +16431,33 @@ const VolunteerEditModal = ({ volunteer, onClose, onSave }) => {
           <h3 className="font-serif text-xl text-zinc-50">Editar voluntário</h3>
           <button onClick={onClose} className="text-zinc-400 hover:text-zinc-200"><X className="w-4 h-4" /></button>
         </div>
+        {/* Boneco do voluntário: admin também pode montar/ajustar */}
+        <div className="rounded-3xl overflow-hidden border border-white/10 flex items-center gap-4 p-3" style={{ background: 'linear-gradient(170deg,#3d86cf 0%,#16306a 100%)' }}>
+          <div className="flex-shrink-0 w-[92px] flex justify-center"><PersonFigure person={{ ...volunteer, avatarPreset: preset, ...(preset !== (volunteer.avatarPreset || '') ? { avatarUrl: '' } : {}) }} role={servedRoleOf(volunteer)?.role || mainRoleOf(volunteer)} height={150} /></div>
+          <div className="min-w-0 flex-1">
+            <div className="text-white font-serif text-xl leading-tight truncate">{name}</div>
+            <div className="text-[12px] text-white/75 mb-2">Boneco que aparece no palco e na escala</div>
+            <button type="button" onClick={() => setMakingToon(true)} className="mm-tap inline-flex items-center gap-2 rounded-xl bg-white text-slate-900 font-bold text-sm px-3.5 py-2.5 shadow">
+              <Sparkles className="w-4 h-4 text-fuchsia-600" /> Personalizar boneco
+            </button>
+          </div>
+        </div>
+        {makingToon && <AvatarMaker initial={toonOf({ avatarPreset: preset }) ? preset : ''} prop={propFor(volunteer)} onClose={() => setMakingToon(false)} onDone={(v) => { setPreset(v); setMakingToon(false); }} />}
+
+        {/* Cargo de liderança */}
+        <div>
+          <label className="block text-xs font-medium text-zinc-300 uppercase tracking-wider mb-2">Cargo de liderança <span className="normal-case text-zinc-500">— aparece com coroa no palco</span></label>
+          <div className="flex flex-wrap gap-2">
+            {LEADER_TAGS.map(t => { const on = qualifiedRoles.includes(t.value); return (
+              <button key={t.value} type="button" onClick={() => toggleRole(t.value)} aria-pressed={on}
+                className={`mm-tap inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-[13px] font-semibold border transition-all ${on ? '' : 'border-white/12 text-zinc-300 bg-white/[0.03]'}`}
+                style={on ? { background: t.color, color: '#1c1300', borderColor: t.color, boxShadow: `0 0 16px ${t.color}55` } : undefined}>
+                <Crown className="w-3.5 h-3.5" /> {t.label}
+              </button>
+            ); })}
+          </div>
+        </div>
+
         <Input label="Nome" value={name} onChange={(e) => setName(e.target.value)} />
         <Input label="Telefone" value={phone} onChange={(e) => setPhone(e.target.value)} />
         <div>
@@ -16303,7 +16479,7 @@ const VolunteerEditModal = ({ volunteer, onClose, onSave }) => {
           <RoleTileGrid selected={qualifiedRoles} onToggle={toggleRole} showLegacy={qualifiedRoles}
             onSetMany={(vals, on) => setQualifiedRoles(prev => on ? [...new Set([...prev, ...vals])] : prev.filter(x => !vals.includes(x)))} />
           <div className="text-[11px] text-zinc-500 mt-2">
-            {qualifiedRoles.length === 0
+            {!qualifiedRoles.some(r => ROLE_META[r])
               ? 'Nenhuma função habilitada ainda — essa pessoa não pode ser escalada nos cultos.'
               : `${qualifiedRoles.filter(r => ROLE_META[r] && !ROLE_META[r].legacy).length} de ${ACTIVE_ROLES.length} funções habilitadas.`}
           </div>
@@ -16313,7 +16489,7 @@ const VolunteerEditModal = ({ volunteer, onClose, onSave }) => {
         <Textarea label="Anotações (uso interno)" value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} />
         <div className="flex gap-2 pt-2">
           <Button variant="ghost" onClick={onClose} className="flex-1">Cancelar</Button>
-          <Button onClick={() => onSave({ name, phone, areas, qualifiedRoles, notes, xp, level: levelFromXp(xp) })} className="flex-1">Salvar</Button>
+          <Button onClick={() => onSave({ name, phone, areas, qualifiedRoles, notes, xp, level: levelFromXp(xp), ...(preset !== (volunteer.avatarPreset || '') ? { avatarPreset: preset, avatarUrl: '' } : {}) })} className="flex-1">Salvar</Button>
         </div>
       </div>
     </Modal>
